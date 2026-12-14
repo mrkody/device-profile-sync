@@ -3,8 +3,8 @@
 Xray-core client JSON config with an auto-balancer across all servers.
 
 Usage:
-    python3 build_config.py                  # fetches SOURCE_URL, writes both configs
-    python3 build_config.py path/to/list.txt  # use a local file instead of the URL
+    python3 build_config.py                    # fetches SOURCE_URLS, writes both configs
+    python3 build_config.py a.txt [b.txt ...]  # use local files/URLs instead, in priority order
 """
 import json
 import os
@@ -13,7 +13,14 @@ import sys
 import urllib.parse as up
 import urllib.request
 
-SOURCE_URL = "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/Vless-Reality-White-Lists-Rus-Mobile.txt"
+# Priority order: servers from earlier sources take the MAX_OUTBOUNDS slots first.
+SOURCE_URLS = [
+    "https://raw.githubusercontent.com/indelingDanil/MyAppVPN-subs/output/mobile.txt",
+    "https://raw.githubusercontent.com/pie-with-jam/PulseProxy/main/githubmirror/30.txt",
+]
+# One outbound Xray can't parse makes Happ reject the whole config, so only
+# transports the parser fully maps are let through.
+SUPPORTED_NETS = {"tcp", "ws", "grpc", "xhttp"}
 BALANCER_TAG = "balancer"
 MAX_OUTBOUNDS = 30
 
@@ -34,6 +41,7 @@ def parse_vless(line):
     left, _, frag = body.partition('#')
     userinfo, _, hostpart = left.partition('@')
     hostport, _, query = hostpart.partition('?')
+    hostport = hostport.rstrip('/')
     if ':' in hostport:
         host, port = hostport.rsplit(':', 1)
     else:
@@ -123,6 +131,7 @@ def parse_trojan(line):
     left, _, frag = body.partition('#')
     password, _, hostpart = left.partition('@')
     hostport, _, query = hostpart.partition('?')
+    hostport = hostport.rstrip('/')
     if ':' in hostport:
         host, port = hostport.rsplit(':', 1)
     else:
@@ -187,14 +196,20 @@ def build_outbounds(lines):
             continue
         if 'russia' in remark.lower():
             continue
+        ss = outbound["streamSettings"]
+        if ss["network"] not in SUPPORTED_NETS or ss["security"] == "none":
+            continue
         if key not in best or prio < best[key][0]:
             best[key] = (prio, remark, outbound)
 
     # Round-robin across servers (key minus fp) instead of a random cut, so every
     # server keeps at least one variant and the output doesn't churn between runs.
+    # Groups keep first-seen order, i.e. source priority.
     groups = {}
-    for key, entry in sorted(best.items(), key=lambda kv: kv[1][0]):
+    for key, entry in best.items():
         groups.setdefault(key[:-1], []).append((key, entry))
+    for variants in groups.values():
+        variants.sort(key=lambda kv: kv[1][0])
     picked = []
     while len(picked) < MAX_OUTBOUNDS and any(groups.values()):
         for variants in groups.values():
@@ -316,8 +331,14 @@ def with_least_ping(config, balancer_tags):
 
 
 def main():
-    source = sys.argv[1] if len(sys.argv) > 1 else SOURCE_URL
-    lines = load_lines(source)
+    lines = []
+    for source in sys.argv[1:] or SOURCE_URLS:
+        try:
+            lines += load_lines(source)
+        except Exception as e:
+            print("source failed:", source, e)
+    if not lines:
+        sys.exit("no sources available, keeping previous profiles")
     outbounds = build_outbounds(lines)
     balancer_tags = [o["tag"] for o in outbounds]
     print(f"Unique servers: {len(outbounds)} (from {len(lines)} lines)")
