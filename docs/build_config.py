@@ -15,6 +15,7 @@ import urllib.request
 
 SOURCE_URL = "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/Vless-Reality-White-Lists-Rus-Mobile.txt"
 BALANCER_TAG = "balancer"
+MAX_OUTBOUNDS = 30
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT_LEASTLOAD = os.path.join(SCRIPT_DIR, "profile-a.json")
@@ -189,8 +190,19 @@ def build_outbounds(lines):
         if key not in best or prio < best[key][0]:
             best[key] = (prio, remark, outbound)
 
+    # Round-robin across servers (key minus fp) instead of a random cut, so every
+    # server keeps at least one variant and the output doesn't churn between runs.
+    groups = {}
+    for key, entry in sorted(best.items(), key=lambda kv: kv[1][0]):
+        groups.setdefault(key[:-1], []).append((key, entry))
+    picked = []
+    while len(picked) < MAX_OUTBOUNDS and any(groups.values()):
+        for variants in groups.values():
+            if variants and len(picked) < MAX_OUTBOUNDS:
+                picked.append(variants.pop(0))
+
     outbounds = []
-    for i, (key, (prio, remark, outbound)) in enumerate(sorted(best.items(), key=lambda kv: kv[1][1]), start=1):
+    for i, (key, (prio, remark, outbound)) in enumerate(sorted(picked, key=lambda kv: kv[1][1]), start=1):
         tag = f"vless-{i:02d}-{slugify(remark)}"
         outbound["tag"] = tag
         outbound["mux"] = {"enabled": False, "concurrency": 8}
