@@ -113,7 +113,7 @@ def parse_vless(line):
     else:
         ss["security"] = "none"
 
-    key = (uuid, host, port, net, q.get('serviceName', ''), q.get('path', ''), security)
+    key = (uuid, host, port, net, q.get('serviceName', ''), q.get('path', ''), security, fp)
     return key, remark, outbound, FP_PRIORITY.get(fp, 9)
 
 
@@ -157,7 +157,7 @@ def parse_trojan(line):
     else:
         ss["security"] = "none"
 
-    key = (password, host, port, net, q.get('path', ''), security)
+    key = (password, host, port, net, q.get('path', ''), security, fp)
     return key, remark, outbound, FP_PRIORITY.get(fp, 9)
 
 
