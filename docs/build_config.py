@@ -15,7 +15,6 @@ import urllib.request
 
 SOURCE_URL = "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/Vless-Reality-White-Lists-Rus-Mobile.txt"
 BALANCER_TAG = "balancer"
-PROFILE_TITLE = "Белые списки · A"
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT_LEASTLOAD = os.path.join(SCRIPT_DIR, "profile-a.json")
@@ -313,9 +312,6 @@ def main():
 
     least_load_cfg = with_least_load(base_config(outbounds, "Profile A"), balancer_tags)
     with open(OUT_LEASTLOAD, 'w', encoding='utf-8') as f:
-        # Happ reads the subscription name only from a header or a "#" body line;
-        # GitHub Pages can't send headers, so it has to be in the body.
-        f.write(f"#profile-title: {PROFILE_TITLE}\n")
         json.dump(least_load_cfg, f, ensure_ascii=False, indent=2)
     print("Written (primary, leastLoad):", OUT_LEASTLOAD)
 
