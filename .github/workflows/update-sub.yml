@@ -1,8 +1,11 @@
 name: Sync profiles
 
-# Triggered every 4h by cron on the bridge server via the API: GitHub's own
-# schedule was unreliable on the free plan.
+# Main trigger: cron on the bridge server dispatches every 4h via the API
+# (GitHub's schedule is unreliable on the free plan). The daily schedule is
+# only a backup in case the server or its token dies.
 on:
+  schedule:
+    - cron: '45 2 * * *'
   workflow_dispatch: {}
 
 permissions:
