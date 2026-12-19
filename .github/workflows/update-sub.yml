@@ -1,8 +1,8 @@
 name: Sync profiles
 
+# Triggered every 4h by cron on the bridge server via the API: GitHub's own
+# schedule was unreliable on the free plan.
 on:
-  schedule:
-    - cron: '0 */2 * * *'
   workflow_dispatch: {}
 
 permissions:
