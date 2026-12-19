@@ -6,6 +6,7 @@ Usage:
     python3 build_config.py                    # fetches SOURCE_URLS, writes both configs
     python3 build_config.py a.txt [b.txt ...]  # use local files/URLs instead, slots dealt in turn
 """
+import copy
 import json
 import os
 import re
@@ -338,8 +339,20 @@ def with_least_load(config, balancer_tags):
 def with_least_ping(config, balancer_tags):
     """Known-working baseline strategy (confirmed working in Happ). Kept as an
     instant-rollback fallback if leastLoad/burstObservatory isn't supported by
-    the Xray-core build bundled in the client."""
-    config = dict(config)
+    the Xray-core build bundled in the client.
+
+    Also the anti-DPI experiment: every server is dialed through a freedom
+    outbound that splits the TLS ClientHello, against SNI-based resets."""
+    config = copy.deepcopy(config)
+    for o in config["outbounds"]:
+        if o["tag"].startswith("vless-"):
+            o["streamSettings"].setdefault("sockopt", {})["dialerProxy"] = "fragment"
+    # Tag must not start with "vless-", or the balancer selector would pick it.
+    config["outbounds"].append({
+        "tag": "fragment",
+        "protocol": "freedom",
+        "settings": {"fragment": {"packets": "tlshello", "length": "100-200", "interval": "10-20"}},
+    })
     config["routing"] = {
         "domainStrategy": "AsIs",
         "balancers": [
