@@ -52,6 +52,8 @@ def parse_vless(line):
     else:
         host, port = hostport, "443"
     q = dict(up.parse_qsl(query, keep_blank_values=True))
+    if q.get('path', '').startswith('%'):
+        q['path'] = up.unquote(q['path'])  # some sources double-encode the path
     uuid = userinfo
     remark = up.unquote(frag) if frag else host
 
@@ -142,6 +144,8 @@ def parse_trojan(line):
     else:
         host, port = hostport, "443"
     q = dict(up.parse_qsl(query, keep_blank_values=True))
+    if q.get('path', '').startswith('%'):
+        q['path'] = up.unquote(q['path'])  # some sources double-encode the path
     remark = up.unquote(frag) if frag else host
     net = q.get('type', 'tcp') or 'tcp'
     security = q.get('security', 'tls') or 'tls'
